@@ -32,7 +32,9 @@ test('#570 基本设置首屏只有常用项，技术信息和危险操作默认
     await expect(page.getByLabel('开发标签', { exact: true })).toHaveValue('bot-develop');
     // The label an Issue carries while the bot develops it (#1047).
     await expect(page.getByLabel('开发中标签', { exact: true })).toHaveValue('bot-developing');
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toBeHidden();
+    // #1: the status row in 项目概况 is on the first screen; the full-width danger action stays folded.
+    await expect(page.getByRole('button', { name: '停用', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: '删除项目', exact: true })).toBeHidden();
 
     await openBasicAdvanced(page);
@@ -41,7 +43,7 @@ test('#570 基本设置首屏只有常用项，技术信息和危险操作默认
     await expect(page.locator('#project-page')).toContainText('处理账号');
 
     await openProjectDanger(page);
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '删除项目', exact: true })).toBeVisible();
 
     await closeBasicFolds(page);
@@ -51,13 +53,14 @@ test('#570 基本设置首屏只有常用项，技术信息和危险操作默认
     await expect(page.getByRole('link', { name: /监听与触发设置/ })).toBeVisible();
     await expect(page.getByLabel('开启 Issue 与 PR 检视', { exact: true })).toHaveCount(0);
     await expect(page.getByText('仓库 ID', { exact: true })).toBeHidden();
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: '停用', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toBeHidden();
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
 
     await openBasicAdvanced(page);
     await openProjectDanger(page);
     await expect(page.getByText('仓库 ID', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toBeVisible();
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
   } finally { await h.stop(); }
 });

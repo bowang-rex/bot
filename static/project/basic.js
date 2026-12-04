@@ -48,9 +48,16 @@ function basicSection() {
   const id = target.id, save = values => api(`/api/repositories/${id}/policy`, 'PATCH', values);
   const editable = target.canConfigure !== false;
   // #570: first screen keeps the repository name; technical identifiers and install internals go into 高级.
+  // Issue #1: 项目概况 is the first-screen status row, so its 停用/启用 action is visible without opening 危险区.
+  const statusText = element('span', policy.enabled ? '已启用' : '已停用'), statusCell = element('span', '', 'project-status-facts');
+  statusCell.append(statusText);
+  const statusLifecycle = typeof projectLifecycleControl === 'function'
+    ? projectLifecycleControl({ id, full_name: repository.full_name, enabled: !!policy.enabled }, () => reloadProject(), { caption: policy.enabled ? '停用' : '启用' })
+    : null;
+  if (statusLifecycle) statusCell.append(statusLifecycle);
   info.append(facts([['仓库', link(`https://github.com/${repository.full_name}`, repository.full_name)],
     ['可见性', installed ? installed.private ? '私有' : '公开' : null],
-    ['项目状态', policy.enabled ? '已启用' : '已禁用']]));
+    ['项目状态', statusCell]]));
   if (target.rules?.retired_files?.length) info.append(retiredRulesNotice(target.rules));
   const summary = card('当前配置一览');
   const machineSize = current.rules?.computer?.cpus
@@ -98,7 +105,7 @@ function globalProjectControls() {
   dangerFold.dataset.testid = 'project-danger-fold';
   dangerFold.append(element('summary', '危险区'));
   const danger = card('危险操作'); danger.classList.add('project-danger');
-  danger.append(note('禁用会停止新任务、中止正在执行的任务并停止虚拟电脑，保留现有数据；删除会清除本系统项目数据，且仍须通过服务端的实时检查。'));
+  danger.append(note('停用会停止新任务、中止正在执行的任务并停止虚拟电脑，保留现有数据；删除会清除本系统项目数据，且仍须通过服务端的实时检查。'));
   // The sentence above states the policy; this line says what it costs right now. A failed read says so instead of
   // showing zero, because "nothing is in flight" and "cannot tell" lead an administrator to different decisions.
   const impact = element('p', '', 'muted'); impact.dataset.projectDangerTasks = ''; impact.setAttribute('role', 'status');
@@ -108,29 +115,26 @@ function globalProjectControls() {
     if (current !== target) return;
     const active = data.summary?.active;
     if (!Number.isSafeInteger(active)) throw new Error('任务计数格式无法识别');
-    impact.textContent = active ? `当前 ${active} 项任务在推进中；禁用会中止其中正在执行的任务，已有数据保留。`
-      : '当前没有推进中的任务；禁用后不再处理新的 Issue／PR。';
+    impact.textContent = active ? `当前 ${active} 项任务在推进中；停用会中止其中正在执行的任务，已有数据保留。`
+      : '当前没有推进中的任务；停用后不再处理新的 Issue／PR。';
   }).catch(() => {
     if (current !== target) return;
     impact.classList.add('view-error');
-    impact.textContent = '暂时无法读取推进中的任务数；禁用会中止正在执行的任务，这里不按零处理。可用页面上的“刷新”重试。';
+    impact.textContent = '暂时无法读取推进中的任务数；停用会中止正在执行的任务，这里不按零处理。可用页面上的“刷新”重试。';
   });
   if (me.role === 'super_admin') {
     const feedback = element('p', '', 'view-error'); feedback.setAttribute('role', 'alert');
-    const change = button(policy.enabled ? '禁用项目' : '启用项目', async () => {
-      if (!await askConfirm({ title: `${policy.enabled ? '禁用' : '启用'} ${repository.full_name}？`,
-        body: [policy.enabled ? '新 Issue／PR 不再处理；正在执行的任务会中止，虚拟电脑停止，已有数据保留。' : '恢复按当前检视、开发与模型配置处理任务。', '公开看板的可见性由「项目设置 → 看板」独立控制。'], action: policy.enabled ? '禁用' : '启用', danger: !!policy.enabled })) return;
-      change.disabled = true; feedback.textContent = '';
-      try { await api(`/api/installations/${id}/${policy.enabled ? 'disable' : 'activate'}`, 'POST', {}); if (current === target) await reloadProject(); }
-      catch (err) { feedback.textContent = `项目${policy.enabled ? '禁用' : '启用'}失败：${readErrorText(err)}`; }
-      finally { change.disabled = false; }
-    }, policy.enabled ? 'destructive' : '');
-    danger.append(change, button('删除项目', () => deleteProject({ id, full_name: repository.full_name, registered: true }, async () => {
+    // Issue #1: the danger area keeps its own longer action beside the short 停用/启用 entries elsewhere on the page.
+    const change = typeof projectLifecycleControl === 'function'
+      ? projectLifecycleControl({ id, full_name: repository.full_name, registered: true, enabled: !!policy.enabled }, () => reloadProject(),
+        { caption: policy.enabled ? '停用项目' : '启用项目', className: policy.enabled ? 'destructive' : '', feedback })
+      : null;
+    danger.append(...(change ? [change] : []), button('删除项目', () => deleteProject({ id, full_name: repository.full_name, registered: true }, async () => {
       // #480: a reader who arrived through the legacy single-project address still returns to the batch list.
       const fromList = !!(history.state && history.state.projectListOrigin);
       if (current === target) { current = null; location.hash = target.globalSettings || fromList ? '#/settings/projects' : '#/projects'; }
     }), 'quiet destructive'), feedback);
-  } else danger.append(note('启用、禁用与删除项目由平台超级管理员处理。请联系该管理员；项目管理员不因页面入口获得这些能力。'));
+  } else danger.append(note('启用、停用与删除项目由平台超级管理员处理。请联系该管理员；项目管理员不因页面入口获得这些能力。'));
   dangerFold.append(danger);
   return [dangerFold];
 }
