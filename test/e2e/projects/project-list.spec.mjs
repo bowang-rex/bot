@@ -102,6 +102,42 @@ test('项目按所有者分组，筛选和每页 50 条分页保持项目完整�
   } finally { await h.stop(); rmSync(h.directory, {recursive: true, force: true}); }
 });
 
+test('工作区项目列表行内可停用并重新启用项目，状态立即刷新且总览与基本设置提供同一入口', async ({page}) => {
+  const h = await harness(), {admin, password} = await setup(h), a = await account(admin);
+  try {
+    await repository(admin, a.id, '101');
+    await page.goto(h.admin + '/#/projects');
+    await page.getByLabel('用户名', {exact: true}).fill('administrator');
+    await page.getByLabel('密码', {exact: true}).fill(password);
+    await page.getByRole('button', {name: '登录', exact: true}).click();
+    const row = page.locator('#rows .project-list-row[data-key="101"]'), state = row.locator('.project-cell[data-label="enabled"]');
+    await expect(state).toContainText('已启用');
+    await expect(row.getByRole('button', {name: '停用', exact: true})).toBeVisible();
+    await expect(row.getByRole('button', {name: '禁用', exact: true})).toHaveCount(0);
+    const disabled = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/installations/101/disable'));
+    await row.getByRole('button', {name: '停用', exact: true}).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('新 Issue／PR 不再处理');
+    await expect(dialog).toContainText('公开看板');
+    await dialog.getByRole('button', {name: '停用', exact: true}).click();
+    await disabled;
+    await expect(state).toContainText('已停用');
+    await expect(row.getByRole('button', {name: '启用', exact: true})).toBeVisible();
+    const enabled = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/installations/101/activate'));
+    await row.getByRole('button', {name: '启用', exact: true}).click();
+    await expect(dialog).toContainText('恢复按当前检视、开发与模型配置处理任务');
+    await dialog.getByRole('button', {name: '启用', exact: true}).click();
+    await enabled;
+    await expect(state).toContainText('已启用');
+    await expect(row.getByRole('button', {name: '停用', exact: true})).toBeVisible();
+    // The project overview header and the first-screen 项目概况 row carry the same action beside their status.
+    await page.goto(h.admin + '/#/projects/101/overview');
+    await expect(page.getByRole('banner').getByRole('button', {name: '停用', exact: true})).toBeVisible();
+    await page.goto(h.admin + '/#/projects/101/basic');
+    await expect(page.getByRole('button', {name: '停用', exact: true})).toBeVisible();
+  } finally { await h.stop(); rmSync(h.directory, {recursive: true, force: true}); }
+});
+
 test('project list shows progress while settings own mutations and project admins change only their own policies',async({page,browser})=>{
   const h=await harness(undefined,undefined,store=>({engine:new TaskEngine(store,{call:async()=>null})})),{admin,password}=await setup(h),a=await account(admin);
   try{
@@ -112,10 +148,16 @@ test('project list shows progress while settings own mutations and project admin
     await page.getByRole('button',{name:'登录',exact:true}).click();
     const row=page.locator('#rows [data-repository-id="101"]');
     await expect(row).toContainText('执行中 1');await expect(row.getByRole('switch')).toHaveCount(0);
+    // #1: the everyday list row offers the super-administrator lifecycle action beside 设置, and it uses 停用 wording.
+    await expect(row.getByRole('button',{name:'停用',exact:true})).toBeVisible();
     await expect(row.getByRole('button',{name:'禁用',exact:true})).toHaveCount(0);
+    await row.getByRole('button',{name:'停用',exact:true}).click();
+    const lifecycleDialog=page.getByRole('dialog');
+    await expect(lifecycleDialog).toContainText('正在执行的任务会中止'); await expect(lifecycleDialog).toContainText('公开看板');
+    await lifecycleDialog.getByRole('button',{name:'取消',exact:true}).click();
     await row.getByRole('button',{name:'设置',exact:true}).click();
     await openProjectDanger(page);
-    await expect(page.getByRole('button',{name:'禁用项目',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'停用项目',exact:true})).toBeVisible();
     await page.goto(h.admin+'/#/settings/projects');
     const globalRow=page.locator('.global-project-row[data-key="101"]');
     await expect(globalRow.getByRole('switch',{name:'fixture/project-101 看板',exact:true})).toBeVisible();
@@ -125,6 +167,7 @@ test('project list shows progress while settings own mutations and project admin
     try{
       await member.goto(h.admin+'/#/projects');await member.getByLabel('用户名',{exact:true}).fill('project-admin');await member.getByLabel('密码',{exact:true}).fill(memberPassword);await member.getByRole('button',{name:'登录',exact:true}).click();
       await expect(member.locator('#rows .row')).toHaveCount(1);
+      await expect(member.locator('#rows [data-repository-id="101"]').getByRole('button',{name:'停用',exact:true})).toHaveCount(0);
       await member.locator('#rows [data-repository-id="101"]').getByRole('button',{name:'设置',exact:true}).click();
       await member.getByRole('link',{name:/监听与触发设置/}).click();
       await member.getByLabel('可开 PR',{exact:true}).check();
@@ -317,10 +360,10 @@ test('全局设置的项目管理复用紧凑表格，保留管理操作且宽�
     expect(new Set(rowHeights.map(Math.round)).size, `all project rows have equal desktop height: ${rowHeights.join(', ')}`).toBe(1);
     const actions = row('101').locator('.project-actions-menu'), toggle = actions.locator('.project-actions-toggle');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(row('101').getByRole('button', {name: '禁用', exact: true})).toHaveCount(0);
+    await expect(row('101').getByRole('button', {name: '停用', exact: true})).toHaveCount(0);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(actions.locator('.project-actions-panel').getByRole('button')).toHaveText(['禁用', '删除']);
+    await expect(actions.locator('.project-actions-panel').getByRole('button')).toHaveText(['停用', '删除']);
     await expect(actions.getByRole('button', {name: '接入门禁', exact: true})).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -341,7 +384,7 @@ test('全局设置的项目管理复用紧凑表格，保留管理操作且宽�
         await expect(row('202')).toBeVisible();
         await ownerToggle.press('Space');
         await toggle.press('Enter');
-        await expect(actions.getByRole('button', {name: '禁用', exact: true})).toBeVisible();
+        await expect(actions.getByRole('button', {name: '停用', exact: true})).toBeVisible();
         const panel = await actions.locator('.project-actions-panel').boundingBox();
         expect(panel.x).toBeGreaterThanOrEqual(0); expect(panel.x + panel.width).toBeLessThanOrEqual(width);
         await page.keyboard.press('Escape');

@@ -36,15 +36,15 @@ test('settings preserve a draft across refresh and save errors, with separate co
     }
     await openProjectDanger(page);
     const danger = page.locator('.project-danger');
-    await danger.getByRole('button', { name: '禁用项目', exact: true }).click();
+    await danger.getByRole('button', { name: '停用项目', exact: true }).click();
     const dialog = page.getByRole('dialog'); await expect(dialog).toContainText('正在执行的任务会中止'); await expect(dialog).toContainText('公开看板');
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     expect(f.h.store.get("SELECT enabled FROM policies WHERE repository_id='101'").enabled).toBe(1);
     await page.route('**/api/installations/101/disable', route => route.fulfill({ status: 503, json: { error: 'disable_unavailable' } }));
-    await danger.getByRole('button', { name: '禁用项目', exact: true }).click();
-    await dialog.getByRole('button', { name: '禁用', exact: true }).click();
+    await danger.getByRole('button', { name: '停用项目', exact: true }).click();
+    await dialog.getByRole('button', { name: '停用', exact: true }).click();
     await expect(danger.getByRole('alert')).toContainText('disable_unavailable');
-    await expect(danger.getByRole('button', { name: '禁用项目', exact: true })).toBeEnabled();
+    await expect(danger.getByRole('button', { name: '停用项目', exact: true })).toBeEnabled();
     await page.getByRole('link', { name: /公开看板设置/ }).click();
     await expect(page).toHaveURL(/#\/projects\/101\/board$/);
     const publish = page.getByRole('button', { name: '开启公开看板', exact: true });

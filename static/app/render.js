@@ -144,8 +144,13 @@ async function render(quiet = false) {
       const cells = projectRowCells(row, installedView ? integrationMap.get(row.id) : null, installedView);
       const actions = element('div', '', 'actions project-cell'); actions.dataset.label = 'actions'; actions.dataset.colLabel = projectColumnText('actions'); actions.setAttribute('aria-labelledby', projectColumnId('actions'));
       if (installedView) {
-        if (registered) actions.append(button(t('projects.list.settings'), () => openProject(row.id), 'quiet'));
-        else if (row.installed) actions.append(button(t('projects.list.start'), () => openActivation(row, () => start()).catch(error), 'quiet'));
+        if (registered) {
+          actions.append(button(t('projects.list.settings'), () => openProject(row.id), 'quiet'));
+          // Issue #1: the everyday list offers the same super-administrator stop/start action as the project page,
+          // beside 设置, so a first-time reader does not have to find the collapsed danger area.
+          const lifecycle = typeof projectLifecycleControl === 'function' ? projectLifecycleControl(row, () => start()) : null;
+          if (lifecycle) actions.append(lifecycle);
+        } else if (row.installed) actions.append(button(t('projects.list.start'), () => openActivation(row, () => start()).catch(error), 'quiet'));
       } else actions.append(button(t('projects.list.settings'), () => openProject(row.id), 'quiet'));
       line.append(content, ...cells, actions);
       lines.push(line); return;

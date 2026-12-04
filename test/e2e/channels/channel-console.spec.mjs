@@ -150,7 +150,7 @@ test('settings keep platform mutations in global settings and project administra
   try {
     await login(page, f, '#/projects/101/basic');
     await openProjectDanger(page);
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '删除项目', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '退出登录', exact: true }).click();
     const password = testPassword(); await f.admin('/api/users', 'POST', { username: 'project-owner', password, repository_ids: ['101'] });
@@ -166,7 +166,8 @@ test('settings keep platform mutations in global settings and project administra
     await page.evaluate(() => { location.hash = '#/projects/101/basic'; });
     await expect(page.getByLabel('基准分支', { exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: '删除项目', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '禁用项目', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '停用项目', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '停用', exact: true })).toHaveCount(0);
     await page.goto(f.h.admin + '/#/settings/projects/101'); await expect(page.locator('#settings-panel')).toBeHidden();
     await page.goto(f.h.admin + '/#/settings/work-computers'); await expect(page.locator('#rows .row')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: '全局设置', exact: true })).toHaveCount(0);
