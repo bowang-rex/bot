@@ -536,6 +536,9 @@ function projectLifecycleControl(row, after, { caption = null, className = 'quie
     if (!confirmed || me !== owner || location.hash !== address) return;
     control.disabled = true;
     if (feedback) { feedback.textContent = ''; feedback.classList.remove('view-error'); }
+    // A shared-strip error from an earlier action is not this action's result. Clearing it before the write also keeps
+    // error() from refusing to replace it, which is what used to swallow the new failure.
+    else notice('message');
     try {
       await api(`/api/installations/${row.id}/${enabled ? 'disable' : 'activate'}`, 'POST', {});
       if (me !== owner || location.hash !== address) return;
@@ -543,7 +546,7 @@ function projectLifecycleControl(row, after, { caption = null, className = 'quie
     } catch (err) {
       if (me !== owner || location.hash !== address) return;
       if (feedback) { feedback.classList.add('view-error'); feedback.textContent = `项目${action}失败：${readErrorText(err)}`; }
-      else error(err);
+      else { notice('message'); error(err); }
     } finally { control.disabled = false; }
   }, className);
   control.dataset.projectLifecycle = enabled ? 'disable' : 'activate';

@@ -77,6 +77,38 @@ test('a failed lifecycle write is reported with readErrorText and leaves the pag
   assert.equal(page.run('startCalls'), 0);
 });
 
+test('an older shared-strip error cannot swallow a lifecycle failure, and a successful retry clears it', async () => {
+  let attempts = 0;
+  const page = listPage({ post: () => (++attempts === 1 ? [503, { error: 'disable_unavailable' }] : [200, {}]) });
+  await page.run('render()');
+  page.run("notice('message', '旧错误：项目读取失败', '', 'alert')");
+  const message = page.$('message');
+  assert.match(textOf(message), /旧错误/);
+  const open = () => {
+    buttonNamed(actionsOf(page), '停用').listeners.click[0]();
+    page.run("confirmView.querySelector('form').listeners.submit[0]({ preventDefault() {} })");
+  };
+  open(); await settle();
+  assert.match(textOf(message), /disable_unavailable/);
+  assert.doesNotMatch(textOf(message), /旧错误/);
+  assert.equal(page.run('startCalls'), 0);
+  open(); await settle();
+  assert.equal(page.run('startCalls'), 1, 'the retry succeeds and refreshes');
+  assert.equal(textOf(message), '', 'a successful retry leaves neither the old error nor the failed attempt behind');
+});
+
+test('a lifecycle failure replaces an existing shared-strip message instead of being swallowed', async () => {
+  const page = listPage({ post: () => [503, { error: 'disable_unavailable' }] });
+  await page.run('render()');
+  page.run("notice('message', '旧错误：项目读取失败', '', 'alert')");
+  buttonNamed(actionsOf(page), '停用').listeners.click[0]();
+  page.run("confirmView.querySelector('form').listeners.submit[0]({ preventDefault() {} })");
+  await settle();
+  const message = textOf(page.$('message'));
+  assert.match(message, /disable_unavailable/, 'the current failure is visible');
+  assert.doesNotMatch(message, /旧错误/, 'the earlier failure does not stay in front of it');
+});
+
 test('a lifecycle answer that arrives after navigation refreshes neither the new page nor the old list', async () => {
   let release; const held = new Promise(resolve => { release = resolve; });
   const page = listPage({ post: () => held.then(() => [200, {}]) });
