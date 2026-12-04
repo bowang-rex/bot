@@ -280,11 +280,17 @@ test('项目列表：组织可折叠、状态按类别成列对齐、主列表�
     await expect(row('101')).toBeHidden();
     await toggle.click(); await expect(row('101')).toBeVisible();
 
-    // Narrow screens keep the label/value pairing and never push the page sideways.
+    // Narrow screens keep the label/value pairing and never push the page sideways. The lifecycle action sits beside
+    // 设置 on the same line: the old mobile grid put each button in its own implicit row and printed 停用 vertically.
     for (const [label, width, height] of [['mobile', 390, 844], ['narrow', 320, 700]]) {
       await page.setViewportSize({width, height});
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await expect(row('101').locator('.project-cell[data-label="gates"]')).toBeVisible();
+      const actionCell = row('101').locator('.project-cell[data-label="actions"]');
+      await expect(actionCell.getByRole('button', {name: '设置', exact: true})).toBeVisible();
+      await expect(actionCell.getByRole('button', {name: '停用', exact: true})).toBeVisible();
+      expect(await actionCell.locator('button').evaluateAll(buttons => new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top))).size), `${label}: 设置 and 停用 share one row`).toBe(1);
+      expect(await actionCell.evaluate(cell => cell.scrollWidth <= cell.clientWidth + 1), `${label}: the action cell does not overflow`).toBe(true);
       expect(await row('101').evaluate(line => line.scrollWidth <= line.clientWidth)).toBe(true);
     }
     await page.setViewportSize({width: 1440, height: 900});
